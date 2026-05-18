@@ -155,6 +155,23 @@ app.get('/api/reports', (req, res) => {
 });
 
 /* ── API: GET /api/geocode  (Nominatim proxy) ── */
+/* ── API: GET /api/reverse-geocode  (Nominatim reverse) ── */
+app.get('/api/reverse-geocode', async (req, res) => {
+  const { lat, lng } = req.query;
+  if (!lat || !lng) return res.status(400).json({ error: 'Missing lat/lng' });
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=vi`;
+    const r = await fetch(url, { headers: { 'User-Agent': 'SmartMove-Hanoi/1.0 (dreamnguyen1997@gmail.com)' } });
+    const d = await r.json();
+    const a = d.address || {};
+    const name = [a.road, a.suburb || a.quarter || a.neighbourhood, a.city_district]
+      .filter(Boolean).slice(0, 2).join(', ') || d.display_name?.split(',').slice(0, 2).join(',').trim() || 'Vị trí hiện tại';
+    res.json({ name, lat: parseFloat(lat), lng: parseFloat(lng) });
+  } catch {
+    res.status(500).json({ error: 'Reverse geocoding unavailable' });
+  }
+});
+
 app.get('/api/geocode', async (req, res) => {
   const { q } = req.query;
   if (!q) return res.status(400).json({ error: 'Missing query' });
@@ -459,7 +476,9 @@ function findBuses(toLat, toLng, toNameRaw, drivingKm, drivingMin, shortFrom, sh
 }
 
 async function geocodeAddr(q) {
-  if (/v[iị] tr[ií]|hi[eệ]n t[aạ]i/i.test(q)) return [21.0282, 105.8355]; /* default Hanoi */
+  if (/v[iị] tr[ií]|hi[eệ]n t[aạ]i/i.test(q)) return [21.0282, 105.8355];
+  const coord = q.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/);
+  if (coord) return [parseFloat(coord[1]), parseFloat(coord[2])]; /* GPS coords passed directly */
   const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q + ', Hà Nội, Việt Nam')}&format=json&limit=1&countrycodes=vn`;
   try {
     const r = await fetch(url, { headers: { 'User-Agent': 'SmartMove-Hanoi/1.0 (dreamnguyen1997@gmail.com)' } });
