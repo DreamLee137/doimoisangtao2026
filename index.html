@@ -28,8 +28,39 @@ body{
   font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
   background:linear-gradient(145deg, #dbeafe 0%, #bfdbfe 55%, #e0f2fe 100%);
   min-height:100vh;display:flex;align-items:center;justify-content:center;
-  overflow:hidden;
+  overflow:hidden;transition:background .4s ease;
 }
+body.dark-bg{background:linear-gradient(145deg,#020617 0%,#0f172a 55%,#020617 100%);}
+
+/* ============================================================
+   DARK MODE
+============================================================ */
+#app.dark{
+  --bg:#0F172A; --sur:#1E293B; --card:#1E293B; --bg2:#0F172A;
+  --t1:#F1F5F9; --t2:#94A3B8; --t3:#475569; --bd:#334155;
+  --p:#60A5FA; --pd:#3B82F6; --pl:#1E3A5F;
+  --sh1:0 1px 3px rgba(0,0,0,.4); --sh2:0 4px 14px rgba(0,0,0,.5); --sh3:0 10px 30px rgba(0,0,0,.6);
+}
+#app.dark .msearch2,
+#app.dark .ms2-inp { background:#1E293B; color:#94A3B8; }
+#app.dark .ms2-inp::placeholder { color:#475569; }
+#app.dark #ac-panel { background:#1E293B; border-color:#334155; }
+#app.dark .ac-item  { border-bottom-color:#334155; }
+#app.dark .ac-item:active { background:#0F172A; }
+#app.dark .ac-main  { color:#F1F5F9; }
+#app.dark .ac-sub   { color:#64748B; }
+#app.dark .mfab     { background:#1E293B; color:#F1F5F9; }
+#app.dark .jplan    { background:#1E293B; }
+#app.dark .jplan-inp{ background:transparent; color:#F1F5F9; }
+#app.dark .jplan-inp::placeholder { color:#475569; }
+#app.dark .finput,
+#app.dark .ftxt     { background:#1E293B; border-color:#334155; color:#F1F5F9; }
+#app.dark .finput::placeholder,
+#app.dark .ftxt::placeholder { color:#475569; }
+#app.dark .ni       { border-bottom-color:#334155; }
+#app.dark .pdrop    { background:#1E293B; border-color:#334155; }
+#app.dark .demo-chip{ background:#1E293B; border-color:#334155; color:#94A3B8; }
+#app.dark .pmi      { background:#1E293B; }
 
 /* ============================================================
    PHONE FRAME
@@ -1859,8 +1890,10 @@ body{
         <div class="pmi" onclick="toast('🔔 Tùy chỉnh thông báo...','🔔')">
           <div class="pmi-ico" style="background:#ede9fe">🔔</div><span class="pmi-txt">Tùy chỉnh thông báo</span><span class="pmi-arr">›</span>
         </div>
-        <div class="pmi" onclick="toast('🌙 Chế độ tối đang bật...','🌙')">
-          <div class="pmi-ico" style="background:#f8fafc">🌙</div><span class="pmi-txt">Chế độ tối</span><span class="pmi-arr">›</span>
+        <div class="pmi" id="pmi-dark" onclick="toggleDarkMode()">
+          <div class="pmi-ico" id="pmi-dark-ico" style="background:#f8fafc">🌙</div>
+          <span class="pmi-txt" id="pmi-dark-txt">Chế độ tối</span>
+          <span class="pmi-arr" id="pmi-dark-arr">›</span>
         </div>
         <div class="pmi" onclick="toast('❓ Mở trung tâm hỗ trợ...','❓')">
           <div class="pmi-ico" style="background:#d1fae5">❓</div><span class="pmi-txt">Hỗ trợ & Trợ giúp</span><span class="pmi-arr">›</span>
@@ -2359,6 +2392,36 @@ function doLogin() {
   err.style.display = 'none';
   nav('home');
 }
+
+/* ── Dark mode ── */
+function toggleDarkMode() {
+  const app  = document.getElementById('app');
+  const dark = app.classList.toggle('dark');
+  document.body.classList.toggle('dark-bg', dark);
+  localStorage.setItem('smartmove-dark', dark ? '1' : '');
+  _updateDarkBtn(dark);
+  toast(dark ? '🌙 Chế độ tối đã bật' : '☀️ Chế độ sáng đã bật', dark ? '🌙' : '☀️');
+}
+
+function _updateDarkBtn(dark) {
+  const ico = document.getElementById('pmi-dark-ico');
+  const txt = document.getElementById('pmi-dark-txt');
+  const arr = document.getElementById('pmi-dark-arr');
+  if (!ico) return;
+  ico.textContent = dark ? '☀️' : '🌙';
+  ico.style.background = dark ? '#1e3a5f' : '#f8fafc';
+  if (txt) txt.textContent = dark ? 'Chế độ sáng' : 'Chế độ tối';
+  if (arr) arr.textContent = dark ? '✓' : '›';
+}
+
+/* restore on load */
+(function() {
+  if (localStorage.getItem('smartmove-dark')) {
+    document.getElementById('app').classList.add('dark');
+    document.body.classList.add('dark-bg');
+    _updateDarkBtn(true);
+  }
+})();
 
 function nav(id) {
   if (id === S.cur) return;
