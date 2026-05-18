@@ -276,7 +276,7 @@ body{
 /* ============================================================
    MAP SCREEN (base styles — extended in the additions block below)
 ============================================================ */
-.mtopbar{position:absolute;top:10px;left:10px;right:10px;z-index:1000;}
+.mtopbar{position:absolute;top:10px;left:10px;right:10px;z-index:1000;overflow:visible;}
 .mfabs{position:absolute;right:12px;z-index:1000;display:flex;flex-direction:column;gap:8px;}
 .mfab{width:40px;height:40px;background:#fff;border-radius:50%;
   display:flex;align-items:center;justify-content:center;font-size:16px;
@@ -3187,29 +3187,31 @@ async function fetchAcSuggestions(inputId, q) {
 }
 
 function showAcPanel(inputId, results) {
-  const inp  = document.getElementById(inputId);
-  const app  = document.getElementById('app');
+  const inp = document.getElementById(inputId);
+  const app = document.getElementById('app');
   if (!inp || !app) return;
 
-  let panel = document.getElementById('ac-panel');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'ac-panel';
-    app.appendChild(panel);
-  }
+  /* For map screen mount inside .mtopbar so it clears the Leaflet z-index stack;
+     for all other screens mount directly in #app */
+  const mtopbar  = inp.closest('.mtopbar');
+  const mountEl  = mtopbar || app;
 
-  /* walk up to the nearest search-box container for width alignment */
+  let panel = document.getElementById('ac-panel');
+  if (!panel) { panel = document.createElement('div'); panel.id = 'ac-panel'; }
+  if (panel.parentElement !== mountEl) mountEl.appendChild(panel);
+
+  /* walk up to find the search-box container for width alignment */
   let box = inp.parentElement;
-  while (box && box !== app) {
+  while (box && box !== mountEl) {
     if (box.classList.contains('jplan') || box.classList.contains('msearch2') || box.classList.contains('fld')) break;
     box = box.parentElement;
   }
-  if (!box || box === app) box = inp;
+  if (!box || box === mountEl) box = inp;
 
   const ar = inp.getBoundingClientRect();
   const br = box.getBoundingClientRect();
-  const pr = app.getBoundingClientRect();
-  panel.style.cssText = `display:block;top:${ar.bottom - pr.top + 4}px;left:${br.left - pr.left}px;width:${br.width}px;`;
+  const mr = mountEl.getBoundingClientRect();
+  panel.style.cssText = `display:block;top:${ar.bottom - mr.top + 4}px;left:${br.left - mr.left}px;width:${br.width}px;`;
 
   panel.innerHTML = results.map(r => {
     const parts = r.display_name.split(',');
