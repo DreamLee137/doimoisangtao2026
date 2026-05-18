@@ -874,6 +874,14 @@ body{
 .gps-btn:active{background:var(--bg2);color:var(--p);}
 .gps-btn.detecting{animation:spin .8s linear infinite;}
 @keyframes spin{to{transform:rotate(360deg);}}
+/* Autocomplete dropdown */
+#ac-panel{display:none;position:absolute;z-index:8000;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.18);overflow:hidden;}
+.ac-item{padding:11px 14px;cursor:pointer;border-bottom:1px solid var(--bd);}
+.ac-item:last-child{border-bottom:none;}
+.ac-item:active{background:var(--bg2);}
+.ac-main{font-size:13px;font-weight:600;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ac-sub{font-size:11px;color:var(--t3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
 .demo-chip{background:var(--bg2);border:1px solid var(--bd);border-radius:20px;padding:5px 11px;font-size:11.5px;color:var(--t2);cursor:pointer;white-space:nowrap;font-weight:600;transition:background .15s,color .15s;}
 .demo-chip:active{background:var(--p);color:#fff;border-color:var(--p);}
 
@@ -1668,7 +1676,7 @@ body{
 
         <div class="fld">
           <label class="flbl">📍 Vị trí sự cố</label>
-          <input class="finput" type="text" placeholder="Nhập địa chỉ sự cố..."/>
+          <input class="finput" id="rpt-location" type="text" placeholder="Nhập địa chỉ sự cố..."/>
         </div>
 
         <div style="margin:14px 16px 0">
@@ -2378,8 +2386,11 @@ function nav(id) {
 
   if (id === 'home' && !S.homeMapDone) { S.homeMapDone = true; setTimeout(initHomeMap, 120); }
   if (id === 'map'  && !S.fullMapDone)  { S.fullMapDone  = true; setTimeout(initFullMap,  120); }
-  if (id === 'alerts') loadAlerts();
+  if (id === 'alerts')    loadAlerts();
   if (id === 'my-reports') loadMyReports();
+  if (id === 'transit') setTimeout(() => { initAutocomplete('tr-origin'); initAutocomplete('tr-dest'); }, 80);
+  if (id === 'map')     setTimeout(() => { initAutocomplete('map-dest-inp'); initAutocomplete('map-origin-inp'); }, 80);
+  if (id === 'report')  setTimeout(() => initAutocomplete('rpt-location'), 80);
 }
 
 /* Navigate to transit screen and scroll to a section */
@@ -2460,7 +2471,7 @@ function pickRoute(el) {
 
 async function submitRp() {
   const incEl  = document.querySelector('.inc.sel');
-  const locEl  = document.querySelector('.finput');
+  const locEl  = document.getElementById('rpt-location');
   const descEl = document.querySelector('.ftxt');
   const sevEl  = document.querySelector('.sev.act');
   const body = {
@@ -3150,6 +3161,73 @@ const TRS_BY_FILTER = {
 /* ============================================================
    TRANSIT — search → navigate to results screen
 ============================================================ */
+/* ── Address autocomplete ── */
+let _acTimer = null;
+
+function initAutocomplete(inputId) {
+  const inp = document.getElementById(inputId);
+  if (!inp || inp._acInit) return;
+  inp._acInit = true;
+  inp.addEventListener('input', () => {
+    clearTimeout(_acTimer);
+    const q = inp.value.trim();
+    if (q.length < 2) { hideAc(); return; }
+    _acTimer = setTimeout(() => fetchAcSuggestions(inputId, q), 320);
+  });
+  inp.addEventListener('blur',    () => setTimeout(hideAc, 200));
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideAc(); });
+}
+
+async function fetchAcSuggestions(inputId, q) {
+  try {
+    const results = await fetch('/api/geocode?q=' + encodeURIComponent(q)).then(r => r.json());
+    if (!Array.isArray(results) || !results.length) { hideAc(); return; }
+    showAcPanel(inputId, results.slice(0, 5));
+  } catch { hideAc(); }
+}
+
+function showAcPanel(inputId, results) {
+  const inp  = document.getElementById(inputId);
+  const app  = document.getElementById('app');
+  if (!inp || !app) return;
+
+  let panel = document.getElementById('ac-panel');
+  if (!panel) {
+    panel = document.createElement('div');
+    panel.id = 'ac-panel';
+    app.appendChild(panel);
+  }
+
+  const ar = inp.getBoundingClientRect();
+  const pr = app.getBoundingClientRect();
+  panel.style.cssText = `display:block;top:${ar.bottom - pr.top + 3}px;left:${ar.left - pr.left}px;width:${ar.width}px;`;
+
+  panel.innerHTML = results.map(r => {
+    const parts = r.display_name.split(',');
+    const main  = parts[0].trim();
+    const sub   = parts.slice(1, 3).map(s => s.trim()).filter(Boolean).join(', ');
+    const val   = (main + (sub ? ', ' + parts[1].trim() : '')).replace(/'/g, '&#39;');
+    return `<div class="ac-item" onclick="pickAc('${inputId}','${val}')">
+      <div class="ac-main">📍 ${main}</div>
+      ${sub ? `<div class="ac-sub">${sub}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function pickAc(inputId, value) {
+  const inp = document.getElementById(inputId);
+  if (inp) inp.value = value;
+  /* clear cached GPS coords when user picks manually */
+  if (inputId === 'map-origin-inp') S._gpsMapCoords = null;
+  if (inputId === 'tr-origin')      S._gpsTrCoords  = null;
+  hideAc();
+}
+
+function hideAc() {
+  const p = document.getElementById('ac-panel');
+  if (p) p.style.display = 'none';
+}
+
 /* ── GPS location detection ── */
 function detectLocation(inputId, btnId) {
   if (!navigator.geolocation) {
